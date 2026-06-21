@@ -4,9 +4,10 @@
 [![Version](https://img.shields.io/badge/version-0.1.0-green)]()
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)]()
 
-Structured decision-making layer for **Hermes Agent** — bringing DDIA-derived patterns,
-trade-off analysis, failure mode triage, ethics gates, and agent trajectory evaluation
-to your AI agent.
+Structured decision-making layer for **Hermes Agent** — bringing trade-off analysis,
+failure mode triage, end-to-end verification, ethics gates, and agent trajectory evaluation
+to your AI agent. Five deterministic question patterns distilled from established
+systems-engineering and AgentOps practice.
 
 > **Part of the antharmaya ecosystem.** Works alongside
 > [Memory Bridge](https://github.com/antharmaya/mem-bridge) for full decision traceability.
@@ -17,13 +18,13 @@ to your AI agent.
 
 ### 5 Decision Patterns
 
-| Pattern | Source | Use Case |
-|---------|--------|----------|
-| **Trade-Off Matrix** | DDIA Ch.1 | Technology choices, build-vs-buy |
-| **Failure Modes** | DDIA Ch.9 | Outage analysis, resilience design |
-| **End-to-End Verification** | DDIA Ch.13 | Data integrity, trust-but-verify |
-| **Ethics Triage** | DDIA Ch.14 | Privacy, consent, data minimization |
-| **AgentOps Trajectory** | Google Agent Guide | Agent reasoning quality evaluation |
+| Pattern | Discipline | Use Case |
+|---------|-----------|----------|
+| **Trade-Off Matrix** | Systems trade-off analysis | Technology choices, build-vs-buy |
+| **Failure Modes** | Distributed failure analysis | Outage analysis, resilience design |
+| **End-to-End Verification** | End-to-end integrity | Data integrity, trust-but-verify |
+| **Ethics Triage** | Privacy & ethics review | Privacy, consent, data minimization |
+| **AgentOps Trajectory** | Agent trajectory evaluation | Agent reasoning quality evaluation |
 
 ### Tools
 
@@ -53,14 +54,14 @@ hermes skills install council-decision-layer
 ### Direct Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/antharmaya/council-decision-layer/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/antharmaya/council-of-hats/main/install.sh | bash
 ```
 
 ### Manual Install
 
 ```bash
-git clone https://github.com/antharmaya/council-decision-layer.git
-cd council-decision-layer
+git clone https://github.com/antharmaya/council-of-hats.git
+cd council-of-hats
 ./install.sh
 ```
 
@@ -98,11 +99,11 @@ The question engine will:
 council-decision-layer/
 ├── SKILL.md                          # Main Hermes skill definition
 ├── patterns/
-│   ├── tradeoff_matrix.md            # DDIA Ch.1: trade-off analysis
-│   ├── failure_modes.md              # DDIA Ch.9: failure mode triage
-│   ├── end_to_end.md                 # DDIA Ch.13: data integrity
-│   ├── ethics_triage.md              # DDIA Ch.14: privacy & ethics
-│   └── agentops_trajectory.md        # Google Agent Guide: reasoning eval
+│   ├── tradeoff_matrix.md            # Systems trade-off analysis
+│   ├── failure_modes.md              # Distributed failure analysis
+│   ├── end_to_end.md                 # End-to-end integrity
+│   ├── ethics_triage.md              # Privacy & ethics review
+│   └── agentops_trajectory.md        # Agent trajectory evaluation
 ├── privacy-ethics-checklist/
 │   └── SKILL.md                      # Pre-build privacy gate
 ├── tools/
@@ -110,9 +111,9 @@ council-decision-layer/
 │   └── question_engine.py            # Deterministic question engine + SQLite log
 ├── tests/
 │   ├── __init__.py
-│   └── test_question_engine.py       # 22 comprehensive tests
+│   └── test_question_engine.py       # 37 comprehensive tests
 ├── references/
-│   ├── source_mapping.md             # Which book → which pattern
+│   ├── source_mapping.md             # Which discipline → which pattern
 │   └── README.md                     # Decision log schema reference
 ├── README.md
 └── install.sh

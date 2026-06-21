@@ -464,3 +464,33 @@ class TestFullWorkflow:
         stats = engine.stats()
         assert stats["total_decisions"] == 6  # 3 patterns × 2 questions
         assert all(p in stats["by_pattern"] for p in patterns)
+
+
+class TestLegacySchemaMigration:
+    """An incompatible older decision_log.db must not crash the engine."""
+
+    def test_legacy_schema_archived_not_dropped(self, tmp_path):
+        db = tmp_path / "decision_log.db"
+        # Simulate an older, incompatible schema (no created_at column) with data.
+        conn = sqlite3.connect(str(db))
+        conn.execute("CREATE TABLE decisions (id INTEGER PRIMARY KEY, timestamp TEXT, summary TEXT)")
+        conn.execute("INSERT INTO decisions (timestamp, summary) VALUES ('t', 'old row')")
+        conn.commit()
+        conn.close()
+
+        # Initializing the engine must succeed (archive legacy, build current schema).
+        engine = QuestionEngine(db_path=db)
+        did = engine.log_decision("tradeoff_matrix", "Q?", "A!")
+        assert did >= 1
+        assert engine.stats()["total_decisions"] == 1
+        engine.close()
+
+        # Legacy data preserved under a decisions_legacy_* table.
+        conn = sqlite3.connect(str(db))
+        tables = [r[0] for r in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()]
+        legacy = [t for t in tables if t.startswith("decisions_legacy_")]
+        assert legacy, "legacy table should be archived, not dropped"
+        assert conn.execute(f"SELECT COUNT(*) FROM {legacy[0]}").fetchone()[0] == 1
+        conn.close()

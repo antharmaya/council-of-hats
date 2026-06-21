@@ -1,7 +1,7 @@
 # Trade-Off Matrix
 
-> **Source:** DDIA 2nd Edition, Chapter 1 — "The Only Thing That Matters Is the Trade-Off"
-> **Author:** Martin Kleppmann / Matt Riccomini
+> **Discipline:** Systems trade-off analysis
+> **Use when:** Choosing between architectures, tools, or build-vs-buy
 
 ## Purpose
 

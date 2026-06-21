@@ -1,7 +1,7 @@
 """
 Question Engine — Council Decision Layer
 
-Deterministic, no-LLM structured question engine for DDIA-derived patterns.
+Deterministic, no-LLM structured question engine for the decision patterns.
 Presents 3-5 structured questions per pattern and logs answers to SQLite.
 
 Usage:
@@ -12,11 +12,7 @@ Usage:
 """
 
 import copy
-import json
 import sqlite3
-import hashlib
-import os
-from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -25,7 +21,7 @@ from typing import Optional
 PATTERNS = {
     "tradeoff_matrix": {
         "name": "Trade-Off Matrix",
-        "source": "DDIA Ch.1",
+        "source": "Systems trade-off analysis",
         "questions": [
             {
                 "id": "comparison",
@@ -66,7 +62,7 @@ PATTERNS = {
     },
     "failure_modes": {
         "name": "Failure Modes Analysis",
-        "source": "DDIA Ch.9",
+        "source": "Distributed failure analysis",
         "questions": [
             {
                 "id": "blast_radius",
@@ -110,7 +106,7 @@ PATTERNS = {
     },
     "end_to_end": {
         "name": "End-to-End Verification",
-        "source": "DDIA Ch.13",
+        "source": "End-to-end integrity",
         "questions": [
             {
                 "id": "integrity_contract",
@@ -152,7 +148,7 @@ PATTERNS = {
     },
     "ethics_triage": {
         "name": "Ethics Triage",
-        "source": "DDIA Ch.14",
+        "source": "Privacy & ethics review",
         "questions": [
             {
                 "id": "data_type",
@@ -203,7 +199,7 @@ PATTERNS = {
     },
     "agentops_trajectory": {
         "name": "AgentOps Trajectory Evaluation",
-        "source": "Google Agent Guide",
+        "source": "Agent trajectory evaluation",
         "questions": [
             {
                 "id": "reasoning_path",
@@ -260,10 +256,25 @@ def _get_db_path() -> Path:
 
 
 def _init_db(db_path: Optional[Path] = None) -> sqlite3.Connection:
-    """Initialize the SQLite decision log database."""
+    """Initialize the SQLite decision log database.
+
+    Schema-safe: if a ``decisions`` table from an incompatible older version
+    is found (missing the ``created_at`` column), it is archived to
+    ``decisions_legacy_<ts>`` rather than dropped, so no data is lost and the
+    current schema can be created cleanly.
+    """
+    import time
+
     if db_path is None:
         db_path = _get_db_path()
     conn = sqlite3.connect(str(db_path))
+
+    existing_cols = [r[1] for r in conn.execute("PRAGMA table_info(decisions)").fetchall()]
+    if existing_cols and "created_at" not in existing_cols:
+        legacy_name = f"decisions_legacy_{int(time.time())}"
+        conn.execute(f"ALTER TABLE decisions RENAME TO {legacy_name}")
+        conn.commit()
+
     conn.execute("""
         CREATE TABLE IF NOT EXISTS decisions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -1,7 +1,7 @@
 # Ethics Triage
 
-> **Source:** DDIA 2nd Edition, Chapter 14 — "Privacy, Data Minimization, and Consent"
-> **Author:** Martin Kleppmann / Matt Riccomini
+> **Discipline:** Privacy & ethics review
+> **Use when:** A decision touches user data, consent, or retention
 
 ## Purpose
 

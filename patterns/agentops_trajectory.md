@@ -1,7 +1,7 @@
 # AgentOps Trajectory Evaluation
 
-> **Source:** Google Startup Tech Guide — AI Agents, Chapter: "AgentOps"
-> **Author:** Google / antharmaya adaptation
+> **Discipline:** Agent trajectory evaluation
+> **Use when:** Reviewing an agent's reasoning path and decision quality
 
 ## Purpose
 

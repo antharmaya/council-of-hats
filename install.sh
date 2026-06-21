@@ -3,11 +3,11 @@ set -euo pipefail
 
 # Council Decision Layer — Install Script
 # Installs the council-decision-layer skill into Hermes Agent.
-# Usage: curl -fsSL https://raw.githubusercontent.com/antharmaya/council-decision-layer/main/install.sh | bash
+# Usage: curl -fsSL https://raw.githubusercontent.com/antharmaya/council-of-hats/main/install.sh | bash
 
 HERMES_SKILLS_DIR="${HERMES_SKILLS_DIR:-$HOME/.hermes/skills}"
 COUNCIL_DECISIONS_DIR="${COUNCIL_DECISIONS_DIR:-$HOME/.hermes/decisions}"
-REPO="https://github.com/antharmaya/council-decision-layer.git"
+REPO="https://github.com/antharmaya/council-of-hats.git"
 TMP_DIR=$(mktemp -d)
 
 cleanup() {

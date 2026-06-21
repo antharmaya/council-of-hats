@@ -1,7 +1,7 @@
 # End-to-End Verification
 
-> **Source:** DDIA 2nd Edition, Chapter 13 — "If You Can't Trust the End-to-End, You Can't Trust Anything"
-> **Author:** Martin Kleppmann / Matt Riccomini
+> **Discipline:** End-to-end integrity
+> **Use when:** Guaranteeing data correctness across system boundaries
 
 ## Purpose
 

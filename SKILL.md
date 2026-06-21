@@ -1,6 +1,6 @@
 ---
 name: council-decision-layer
-description: Structured decision-making framework for Hermes Agent — DDIA-derived patterns, trade-off analysis, failure mode triage, and ethics gates
+description: Structured decision-making framework for Hermes Agent — trade-off analysis, failure mode triage, end-to-end verification, and ethics gates
 version: 0.1.0
 author: antharmaya
 hermes-tool: true
@@ -15,7 +15,7 @@ toolset: council
 
 # Council Decision Layer
 
-A structured decision-making skill for Hermes Agent, derived from **Designing Data-Intensive Applications (DDIA 2nd Ed.)** and the **Google Startup Tech Guide: AI Agents**.
+A structured decision-making skill for Hermes Agent. It distills established systems-engineering and AgentOps practice into five deterministic question patterns — so high-stakes decisions get interrogated, not just made.
 
 ## When to Use
 

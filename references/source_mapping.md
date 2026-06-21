@@ -1,13 +1,13 @@
-# Source Mapping: Books → Patterns
+# Discipline Mapping: Practice Area → Patterns
 
-| Book | Pattern(s) |
-|------|------------|
-| DDIA 2nd Ed., Ch.1 (Trade-Offs) | `tradeoff_matrix.md` |
-| DDIA 2nd Ed., Ch.9 (Faults) | `failure_modes.md` |
-| DDIA 2nd Ed., Ch.13 (End-to-End) | `end_to_end.md` |
-| DDIA 2nd Ed., Ch.14 (Ethics) | `ethics_triage.md` |
-| Google Startup Tech Guide: AI Agents | `agentops_trajectory.md` |
-| DDIA 2nd Ed. + Google SAIF | `privacy-ethics-checklist/SKILL.md` |
+| Discipline | Pattern(s) |
+|------------|------------|
+| Systems trade-off analysis | `tradeoff_matrix.md` |
+| Distributed failure analysis | `failure_modes.md` |
+| End-to-end integrity | `end_to_end.md` |
+| Privacy & ethics review | `ethics_triage.md` |
+| Agent trajectory evaluation | `agentops_trajectory.md` |
+| Privacy & data-protection checklist | `privacy-ethics-checklist/SKILL.md` |
 
 ## Adding a New Pattern
 

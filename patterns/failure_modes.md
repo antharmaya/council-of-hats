@@ -1,7 +1,7 @@
 # Failure Modes Analysis
 
-> **Source:** DDIA 2nd Edition, Chapter 9 — "Network, Clock, and Byzantine Faults"
-> **Author:** Martin Kleppmann / Matt Riccomini
+> **Discipline:** Distributed failure analysis
+> **Use when:** Designing for outages, partitions, and partial failure
 
 ## Purpose
 

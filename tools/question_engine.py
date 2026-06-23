@@ -12,6 +12,7 @@ Usage:
 """
 
 import copy
+import re
 import sqlite3
 from pathlib import Path
 from typing import Optional
@@ -197,6 +198,94 @@ PATTERNS = {
             },
         ],
     },
+    "reversibility": {
+        "name": "Reversibility (one-way vs two-way door)",
+        "source": "Decision reversibility",
+        "questions": [
+            {
+                "id": "door",
+                "type": "choice",
+                "text": "Is this a one-way or two-way door?",
+                "options": [
+                    "two-way (easy to undo)",
+                    "two-way but costly to undo",
+                    "one-way (hard/impossible to undo)",
+                ],
+            },
+            {
+                "id": "undo_cost",
+                "type": "open",
+                "text": "If wrong, what does it cost to reverse — time, money, trust?",
+            },
+            {
+                "id": "blast_if_wrong",
+                "type": "open",
+                "text": "Who/what is harmed if this is wrong and we can't undo it?",
+            },
+            {
+                "id": "confidence",
+                "type": "scale",
+                "text": "Confidence this is the right call?",
+                "min": 1,
+                "max": 10,
+            },
+        ],
+    },
+    "pre_mortem": {
+        "name": "Pre-Mortem (assume it failed)",
+        "source": "Pre-mortem analysis",
+        "questions": [
+            {
+                "id": "failure_story",
+                "type": "open",
+                "text": "It's six months later and this decision failed badly. Write the story — what happened?",
+            },
+            {
+                "id": "top_risk",
+                "type": "open",
+                "text": "Of those failure causes, which is most likely?",
+            },
+            {
+                "id": "early_warning",
+                "type": "open",
+                "text": "What early signal would tell us it's going wrong — and are we watching for it?",
+            },
+            {
+                "id": "preventable",
+                "type": "scale",
+                "text": "How preventable is the top risk, if we act now?",
+                "min": 1,
+                "max": 10,
+                "labels": {"1": "Unavoidable", "10": "Fully preventable"},
+            },
+        ],
+    },
+    "second_order": {
+        "name": "Second-Order Effects (and then what?)",
+        "source": "Second-order thinking",
+        "questions": [
+            {
+                "id": "first_order",
+                "type": "open",
+                "text": "What's the immediate, intended effect?",
+            },
+            {
+                "id": "second_order",
+                "type": "open",
+                "text": "And then what? What does that effect cause in turn?",
+            },
+            {
+                "id": "third_order",
+                "type": "open",
+                "text": "And then what after that? Any compounding or delayed consequences?",
+            },
+            {
+                "id": "who_else",
+                "type": "open",
+                "text": "Who else is affected that isn't in the room?",
+            },
+        ],
+    },
     "agentops_trajectory": {
         "name": "AgentOps Trajectory Evaluation",
         "source": "Agent trajectory evaluation",
@@ -244,6 +333,50 @@ PATTERNS = {
         ],
     },
 }
+
+
+# ── Convene: which hats for which decision (the Blue-Hat conductor) ─────────
+
+HAT_TRIGGERS: dict[str, list[str]] = {
+    "tradeoff_matrix": ["vs", "versus", "choose between", "trade-off", "tradeoff",
+                        "option", "alternative", "which one", "build vs buy", "or "],
+    "failure_modes": ["fail", "outage", "reliability", "resilience", "fault",
+                      "crash", "scale", "load", "downtime", "availability"],
+    "end_to_end": ["data integrity", "consistency", "exactly-once", "idempoten",
+                   "corruption", "pipeline", "reconcile", "sync"],
+    "ethics_triage": ["user data", "privacy", "consent", "pii", "personal data",
+                      "gdpr", "dpdp", "tracking", "health data", "financial data"],
+    "reversibility": ["irreversible", "permanent", "delete", "drop", "migration",
+                      "rename", "schema", "production", "deploy", "launch", "rollout"],
+    "pre_mortem": ["high-stakes", "risky", "big bet", "launch", "critical", "bet on"],
+    "second_order": ["incentive", "policy", "pricing", "long-term", "downstream",
+                     "ripple", "side effect", "behaviou", "culture"],
+    "agentops_trajectory": ["agent", "trajectory", "reasoning path", "autonomous",
+                            "llm decision", "self-improv"],
+}
+
+# Words that mark a high-stakes / irreversible decision → always add safety hats.
+_HIGH_STAKES = ("irreversible", "permanent", "production", "delete", "drop ",
+                "migration", "launch", "deploy", "schema", "payment", "billing",
+                "security", "auth", "credential")
+
+
+def _fts_escape(query: str) -> str:
+    """Quote each term so FTS5 treats it as a literal (trigram-safe)."""
+    terms = [t for t in re.findall(r"\w+", (query or "").lower()) if t]
+    if not terms:
+        return '""'
+    return " OR ".join(f'"{t}"' for t in terms)
+
+
+def _trigram_fuzzy(query: str) -> str:
+    """Typo-tolerant FTS query: OR the overlapping trigrams of each term."""
+    terms = [t for t in re.findall(r"\w+", (query or "").lower()) if len(t) >= 3]
+    grams = set()
+    for t in terms:
+        for i in range(len(t) - 2):
+            grams.add(t[i:i + 3])
+    return " OR ".join(f'"{g}"' for g in sorted(grams))
 
 
 # ── Decision Log Database ─────────────────────────────────────────────────
@@ -297,6 +430,30 @@ def _init_db(db_path: Optional[Path] = None) -> sqlite3.Connection:
         CREATE INDEX IF NOT EXISTS idx_decisions_created
         ON decisions(created_at)
     """)
+
+    # Full-text search over the decision log (trigram → typo-tolerant, substring).
+    conn.execute("""
+        CREATE VIRTUAL TABLE IF NOT EXISTS decisions_fts USING fts5(
+            question, answer, context, pattern,
+            content='decisions', content_rowid='id', tokenize='trigram'
+        )
+    """)
+    conn.executescript("""
+        CREATE TRIGGER IF NOT EXISTS decisions_ai AFTER INSERT ON decisions BEGIN
+            INSERT INTO decisions_fts(rowid, question, answer, context, pattern)
+            VALUES (new.id, new.question, new.answer, new.context, new.pattern);
+        END;
+        CREATE TRIGGER IF NOT EXISTS decisions_ad AFTER DELETE ON decisions BEGIN
+            INSERT INTO decisions_fts(decisions_fts, rowid, question, answer, context, pattern)
+            VALUES ('delete', old.id, old.question, old.answer, old.context, old.pattern);
+        END;
+        CREATE TRIGGER IF NOT EXISTS decisions_au AFTER UPDATE ON decisions BEGIN
+            INSERT INTO decisions_fts(decisions_fts, rowid, question, answer, context, pattern)
+            VALUES ('delete', old.id, old.question, old.answer, old.context, old.pattern);
+            INSERT INTO decisions_fts(rowid, question, answer, context, pattern)
+            VALUES (new.id, new.question, new.answer, new.context, new.pattern);
+        END;
+    """)
     conn.commit()
     return conn
 
@@ -325,6 +482,134 @@ class QuestionEngine:
                 f"Available: {', '.join(PATTERNS.keys())}"
             )
         return copy.deepcopy(PATTERNS[pattern]["questions"])
+
+    def convene(self, decision: str, max_hats: int = 4) -> dict:
+        """The Blue-Hat conductor: pick the hats this decision needs and lay out
+        their questions. Answer each hat independently, then call synthesize().
+
+        Selection is deterministic keyword scoring; high-stakes/irreversible
+        decisions always get the reversibility + pre-mortem safety hats.
+        """
+        low = (decision or "").lower()
+        scored: dict[str, int] = {}
+        for hat, kws in HAT_TRIGGERS.items():
+            hits = sum(1 for k in kws if k in low)
+            if hits:
+                scored[hat] = scored.get(hat, 0) + hits
+        if any(w in low for w in _HIGH_STAKES):
+            scored["reversibility"] = scored.get("reversibility", 0) + 2
+            scored["pre_mortem"] = scored.get("pre_mortem", 0) + 1
+        if not scored:  # sensible default council
+            scored = {"tradeoff_matrix": 1, "reversibility": 1, "pre_mortem": 1}
+
+        hats = [h for h, _ in sorted(scored.items(), key=lambda kv: -kv[1])][:max_hats]
+        return {
+            "decision": decision,
+            "hats": hats,
+            "deliberation": {
+                h: {"name": PATTERNS[h]["name"],
+                    "questions": copy.deepcopy(PATTERNS[h]["questions"])}
+                for h in hats
+            },
+            "guidance": (
+                "Answer each hat independently — don't let one lens bias another "
+                "(parallel thinking). Then call synthesize() with the answers."
+            ),
+        }
+
+    def synthesize(self, answers_by_pattern: dict) -> dict:
+        """Aggregate hat answers into a decision-readiness verdict.
+
+        Deterministic: averages the confidence-style scores and applies rules
+        that surface blind spots (flags) and hard stops (blockers). Turns a
+        questionnaire into actual decision support — no LLM, no drift.
+        """
+        def num(v):
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return None
+
+        flags: list[str] = []
+        blockers: list[str] = []
+        scores: list[float] = []
+
+        for pat, ans in (answers_by_pattern or {}).items():
+            if not isinstance(ans, dict):
+                continue
+            for ck in ("confidence", "preventable", "trajectory_score"):
+                n = num(ans.get(ck))
+                if n is not None:
+                    scores.append(n)
+
+            if pat == "failure_modes" and ans.get("mitigation") == "no mitigation":
+                flags.append("Failure modes named but no mitigation chosen.")
+            if pat == "end_to_end" and ans.get("on_failure") == "not defined":
+                flags.append("No defined behaviour when end-to-end verification fails.")
+            if pat == "ethics_triage":
+                dt = str(ans.get("data_type", ""))
+                if ans.get("consent") == "no consent collected" and "no user data" not in dt:
+                    blockers.append("Touches user data with no consent mechanism — ethics blocker.")
+            if pat == "reversibility" and str(ans.get("door", "")).startswith("one-way"):
+                flags.append("One-way-door decision — demands extra rigor; make sure a pre-mortem was run.")
+            if pat == "pre_mortem":
+                if not str(ans.get("failure_story", "")).strip():
+                    flags.append("Pre-mortem not filled in — write the failure story before committing.")
+                elif not str(ans.get("early_warning", "")).strip():
+                    flags.append("No early-warning signal identified for the top risk.")
+            if pat == "tradeoff_matrix" and not str(ans.get("deprioritized", "")).strip():
+                flags.append("Trade-off chosen without naming what's being deprioritized.")
+
+        readiness = round(sum(scores) / len(scores), 1) if scores else None
+        if blockers:
+            rec = "BLOCKED — resolve blockers before proceeding"
+        elif flags and (readiness is None or readiness < 6):
+            rec = "NOT READY — address the flags"
+        elif flags:
+            rec = "PROCEED WITH CAUTION"
+        else:
+            rec = "READY"
+
+        return {
+            "readiness_score": readiness,
+            "recommendation": rec,
+            "blockers": blockers,
+            "flags": flags,
+            "hats_synthesized": list((answers_by_pattern or {}).keys()),
+        }
+
+    def search_decisions(self, query: str, limit: int = 20) -> list:
+        """Full-text search the decision log (trigram FTS, LIKE fallback)."""
+        try:
+            cur = self.conn.execute(
+                "SELECT d.* FROM decisions_fts f JOIN decisions d ON d.id = f.rowid "
+                "WHERE decisions_fts MATCH ? ORDER BY rank LIMIT ?",
+                (_fts_escape(query), limit),
+            )
+            cols = [c[0] for c in cur.description]
+            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+            if rows:
+                return rows
+            # Typo-tolerant fallback: OR the query's trigrams (clouflare→cloudflare).
+            fuzzy = _trigram_fuzzy(query)
+            if fuzzy:
+                cur = self.conn.execute(
+                    "SELECT d.* FROM decisions_fts f JOIN decisions d ON d.id = f.rowid "
+                    "WHERE decisions_fts MATCH ? ORDER BY rank LIMIT ?", (fuzzy, limit),
+                )
+                cols = [c[0] for c in cur.description]
+                rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+                if rows:
+                    return rows
+        except Exception:
+            pass
+        like = f"%{query}%"
+        cur = self.conn.execute(
+            "SELECT * FROM decisions WHERE question LIKE ? OR answer LIKE ? OR context LIKE ? "
+            "ORDER BY created_at DESC LIMIT ?", (like, like, like, limit),
+        )
+        cols = [c[0] for c in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
 
     def log_decision(
         self,

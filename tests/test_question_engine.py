@@ -79,9 +79,10 @@ class TestPatternRegistry:
     """Test that all patterns are properly registered."""
 
     def test_all_patterns_defined(self):
-        """All 5 expected patterns must exist."""
+        """All expected patterns must exist — 5 expert hats + 3 universal lenses."""
         expected = {"tradeoff_matrix", "failure_modes", "end_to_end",
-                    "ethics_triage", "agentops_trajectory"}
+                    "ethics_triage", "agentops_trajectory",
+                    "reversibility", "pre_mortem", "second_order"}
         assert set(PATTERNS.keys()) == expected, \
             f"Missing patterns: {expected - set(PATTERNS.keys())}"
 
@@ -138,9 +139,9 @@ class TestQuestionEngine:
     """Test the QuestionEngine query methods."""
 
     def test_get_patterns_returns_all(self, engine):
-        """get_patterns() returns all 5 patterns with metadata."""
+        """get_patterns() returns all 8 patterns with metadata."""
         patterns = engine.get_patterns()
-        assert len(patterns) == 5
+        assert len(patterns) == 8
         for name, meta in patterns.items():
             assert "name" in meta
             assert "source" in meta
@@ -494,3 +495,51 @@ class TestLegacySchemaMigration:
         assert legacy, "legacy table should be archived, not dropped"
         assert conn.execute(f"SELECT COUNT(*) FROM {legacy[0]}").fetchone()[0] == 1
         conn.close()
+
+
+class TestConveneAndSynthesis:
+    """v0.2.0 — multi-hat convene, deterministic synthesis, FTS search."""
+
+    def test_new_universal_lenses_exist(self, engine):
+        for hat in ("reversibility", "pre_mortem", "second_order"):
+            qs = engine.get_questions(hat)
+            assert len(qs) >= 3
+
+    def test_convene_picks_safety_hats_for_high_stakes(self, engine):
+        c = engine.convene("Run an irreversible production schema migration")
+        assert "reversibility" in c["hats"] and "pre_mortem" in c["hats"]
+        assert all(h in c["deliberation"] for h in c["hats"])
+
+    def test_convene_default_council_when_no_match(self, engine):
+        c = engine.convene("xyzzy")
+        assert len(c["hats"]) >= 1  # never empty
+
+    def test_synthesize_flags_risky_decision(self, engine):
+        v = engine.synthesize({
+            "reversibility": {"door": "one-way (hard/impossible to undo)", "confidence": 4},
+            "pre_mortem": {"failure_story": "", "early_warning": ""},
+            "failure_modes": {"mitigation": "no mitigation", "confidence": 3},
+        })
+        assert v["recommendation"].startswith("NOT READY")
+        assert v["readiness_score"] is not None and v["readiness_score"] < 6
+        assert any("one-way" in f.lower() for f in v["flags"])
+
+    def test_synthesize_blocks_on_ethics(self, engine):
+        v = engine.synthesize({
+            "ethics_triage": {"data_type": "personally identifiable info",
+                              "consent": "no consent collected"},
+        })
+        assert v["recommendation"].startswith("BLOCKED")
+        assert v["blockers"]
+
+    def test_synthesize_clean_decision_ready(self, engine):
+        v = engine.synthesize({"tradeoff_matrix": {"deprioritized": "ops simplicity", "confidence": 9}})
+        assert v["recommendation"] == "READY"
+        assert v["readiness_score"] == 9.0
+
+    def test_search_exact_and_typo(self, engine):
+        engine.log_decision("reversibility", "one-way?",
+                            "Use Cloudflare R2 for object storage — two-way door")
+        assert len(engine.search_decisions("cloudflare")) >= 1
+        # trigram fuzzy fallback tolerates the typo
+        assert len(engine.search_decisions("clouflare")) >= 1

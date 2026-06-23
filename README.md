@@ -1,13 +1,15 @@
-# Council Decision Layer
+# Council of Hats
 
 [![Hermes Skill](https://img.shields.io/badge/Hermes-Skill-blue)](https://hermes-agent.nousresearch.com)
-[![Version](https://img.shields.io/badge/version-0.1.0-green)]()
+[![Version](https://img.shields.io/badge/version-0.2.0-green)]()
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)]()
 
-Structured decision-making layer for **Hermes Agent** — bringing trade-off analysis,
-failure mode triage, end-to-end verification, ethics gates, and agent trajectory evaluation
-to your AI agent. Five deterministic question patterns distilled from established
-systems-engineering and AgentOps practice.
+Structured, **multi-perspective** decision-making for **Hermes Agent** (and any
+AI agent). Convene the hats a decision actually needs — trade-offs, failure modes,
+end-to-end integrity, ethics, reversibility, pre-mortem, second-order effects,
+agent trajectory — interrogate it through each in parallel, then **synthesize a
+decision-readiness verdict**. Eight deterministic hats, **no LLM in the decision
+path** (so it can't drift), backed by a local, searchable decision log.
 
 > **Part of the antharmaya ecosystem.** Works alongside
 > [Memory Bridge](https://github.com/antharmaya/mem-bridge) for full decision traceability.
@@ -16,20 +18,42 @@ systems-engineering and AgentOps practice.
 
 ## What You Get
 
-### 5 Decision Patterns
+### 8 Hats — multi-perspective deliberation
 
-| Pattern | Discipline | Use Case |
-|---------|-----------|----------|
+**Expert hats**
+
+| Hat | Discipline | Use Case |
+|-----|-----------|----------|
 | **Trade-Off Matrix** | Systems trade-off analysis | Technology choices, build-vs-buy |
 | **Failure Modes** | Distributed failure analysis | Outage analysis, resilience design |
 | **End-to-End Verification** | End-to-end integrity | Data integrity, trust-but-verify |
 | **Ethics Triage** | Privacy & ethics review | Privacy, consent, data minimization |
-| **AgentOps Trajectory** | Agent trajectory evaluation | Agent reasoning quality evaluation |
+| **AgentOps Trajectory** | Agent trajectory evaluation | Agent reasoning quality |
 
-### Tools
+**Universal lenses** (any high-stakes decision)
 
-- **`ask_structured_question`** — Determinstic (no LLM) question engine that presents
-  3-5 structured questions per pattern and logs answers to a local SQLite database.
+| Hat | Lens | Asks |
+|-----|------|------|
+| **Reversibility** | One-way vs two-way door | How hard is this to undo? |
+| **Pre-Mortem** | Assume it failed | It's 6 months later and this failed — why? |
+| **Second-Order** | And then what? | First effect → next effect → who else is hit |
+
+### Convene → Deliberate → Synthesize
+
+- **`convene(decision)`** — the conductor picks the hats this decision needs
+  (high-stakes/irreversible calls always get Reversibility + Pre-Mortem) and lays
+  out their questions. Answer each **independently** (parallel thinking).
+- **`synthesize(answers)`** — a deterministic decision-readiness verdict: a score,
+  **flags** (blind spots), **blockers** (hard stops — e.g. user data with no
+  consent), and a recommendation (READY / CAUTION / NOT READY / BLOCKED). No LLM,
+  so it can't hallucinate or drift.
+
+### Tools & CLI
+
+- **`convene`**, **`synthesize`**, **`ask_structured_question`**, **`search_decisions`**
+  (typo-tolerant FTS over the log).
+- CLI: `council convene "<decision>"` · `council search "<q>"` · `council patterns`
+  · `council stats` · `council review`.
 
 ### Privacy & Ethics Checklist
 
@@ -111,7 +135,7 @@ council-decision-layer/
 │   └── question_engine.py            # Deterministic question engine + SQLite log
 ├── tests/
 │   ├── __init__.py
-│   └── test_question_engine.py       # 37 comprehensive tests
+│   └── test_question_engine.py       # 45 comprehensive tests
 ├── references/
 │   ├── source_mapping.md             # Which discipline → which pattern
 │   └── README.md                     # Decision log schema reference

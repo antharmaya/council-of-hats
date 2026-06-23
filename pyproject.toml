@@ -1,0 +1,33 @@
+[project]
+name = "council-of-hats"
+version = "0.2.0"
+description = "Structured, multi-perspective decision-making for AI agents — convene the right hats, then synthesize a decision-readiness verdict. Deterministic, no LLM."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Antharmaya Labs", email = "hello@antharmaya.com" }]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0,<9",
+]
+
+[project.urls]
+Homepage = "https://antharmaya.com/labs/council-of-hats"
+Repository = "https://github.com/antharmaya/council-of-hats"
+
+[project.scripts]
+council = "tools.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["tools*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"

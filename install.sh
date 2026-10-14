@@ -1,74 +1,87 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Council Decision Layer — Install Script
-# Installs the council-decision-layer skill into Hermes Agent.
-# Usage: curl -fsSL https://raw.githubusercontent.com/antharmaya/council-of-hats/main/install.sh | bash
+# Council of Hats — install script
+# Installs the council-decision-layer and privacy-ethics-checklist skills into
+# Hermes Agent from a pinned release tag (not from main).
+#
+# Usage:
+#   curl -fsSL https://raw.githubusercontent.com/antharmaya/council-of-hats/v0.2.1/install.sh | bash
+#
+# Overrides:
+#   COUNCIL_VERSION=v0.2.1        release tag to install
+#   HERMES_SKILLS_DIR=~/.hermes/skills
 
+COUNCIL_VERSION="${COUNCIL_VERSION:-v0.2.1}"
 HERMES_SKILLS_DIR="${HERMES_SKILLS_DIR:-$HOME/.hermes/skills}"
-COUNCIL_DECISIONS_DIR="${COUNCIL_DECISIONS_DIR:-$HOME/.hermes/decisions}"
-REPO="https://github.com/antharmaya/council-of-hats.git"
-TMP_DIR=$(mktemp -d)
+DECISIONS_DIR="$HOME/.hermes/decisions"   # where tools/question_engine.py writes its log
+TARBALL="https://github.com/antharmaya/council-of-hats/archive/refs/tags/${COUNCIL_VERSION}.tar.gz"
 
-cleanup() {
-    rm -rf "$TMP_DIR"
-}
+for bin in curl tar python3; do
+    command -v "$bin" >/dev/null 2>&1 || { echo "error: $bin is required" >&2; exit 1; }
+done
+
+TMP_DIR=$(mktemp -d)
+STAGES=()
+cleanup() { rm -rf "$TMP_DIR" ${STAGES[@]+"${STAGES[@]}"}; }
 trap cleanup EXIT
 
-echo "📦 Installing Council Decision Layer..."
-
-# Clone the repo
-echo "→ Cloning from $REPO"
-git clone --depth 1 "$REPO" "$TMP_DIR" 2>/dev/null || {
-    echo "❌ Failed to clone repository"
+echo "Installing Council of Hats ${COUNCIL_VERSION}"
+echo "-> downloading $TARBALL"
+curl -fsSL "$TARBALL" | tar -xz -C "$TMP_DIR" --strip-components=1 || {
+    echo "error: could not download ${COUNCIL_VERSION} (does the tag exist?)" >&2
     exit 1
 }
+SRC="$TMP_DIR"
+for required in SKILL.md tools/question_engine.py privacy-ethics-checklist/SKILL.md; do
+    [ -e "$SRC/$required" ] || { echo "error: archive is missing $required" >&2; exit 1; }
+done
 
-# Create skills directory
 mkdir -p "$HERMES_SKILLS_DIR"
 
-# Copy skill files
-echo "→ Installing skill to $HERMES_SKILLS_DIR"
-cp -r "$TMP_DIR" "$HERMES_SKILLS_DIR/council-decision-layer"
+# Replace a skill directory as a unit: stage next to the target, then swap with
+# two renames on the same filesystem. Re-running never nests or leaves old files.
+replace_dir() {
+    local name="$1"; shift
+    local target="$HERMES_SKILLS_DIR/$name"
+    local stage="$HERMES_SKILLS_DIR/.${name}.new.$$"
+    local old="$HERMES_SKILLS_DIR/.${name}.old.$$"
+    STAGES+=("$stage")
+    rm -rf "$stage"
+    mkdir -p "$stage"
+    for item in "$@"; do
+        # optional files (LICENSE, CHANGELOG.md) may be absent in older tags
+        if [ -e "$item" ]; then cp -R "$item" "$stage/"; fi
+    done
+    if [ -e "$target" ]; then
+        mv "$target" "$old"
+    fi
+    mv "$stage" "$target"
+    rm -rf "$old"
+    echo "-> installed $target"
+}
 
-# Copy privacy-ethics-checklist skill
-echo "→ Installing privacy-ethics-checklist skill"
-cp -r "$TMP_DIR/privacy-ethics-checklist" "$HERMES_SKILLS_DIR/"
+replace_dir council-decision-layer \
+    "$SRC/SKILL.md" "$SRC/README.md" "$SRC/LICENSE" "$SRC/CHANGELOG.md" \
+    "$SRC/patterns" "$SRC/references" "$SRC/tools"
+replace_dir privacy-ethics-checklist "$SRC/privacy-ethics-checklist/SKILL.md"
 
-# Create decisions directory
-echo "→ Creating decision log directory"
-mkdir -p "$COUNCIL_DECISIONS_DIR"
-
-# Initialize the database
-echo "→ Initializing decision log database"
-python3 -c "
-import sqlite3
+# Initialise the decision log with the engine's own schema (single source of truth).
+mkdir -p "$DECISIONS_DIR"
+python3 - "$HERMES_SKILLS_DIR/council-decision-layer" "$DECISIONS_DIR/decision_log.db" <<'PY'
+import sys
 from pathlib import Path
-db_path = Path('$COUNCIL_DECISIONS_DIR') / 'decision_log.db'
-conn = sqlite3.connect(str(db_path))
-conn.execute('''CREATE TABLE IF NOT EXISTS decisions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    pattern TEXT NOT NULL,
-    question TEXT NOT NULL,
-    answer TEXT NOT NULL,
-    context TEXT,
-    session_id TEXT,
-    confidence REAL DEFAULT 1.0,
-    created_at TEXT DEFAULT (datetime(\"now\")),
-    reviewed INTEGER DEFAULT 0,
-    archived INTEGER DEFAULT 0
-)''')
-conn.execute('CREATE INDEX IF NOT EXISTS idx_decisions_pattern ON decisions(pattern)')
-conn.execute('CREATE INDEX IF NOT EXISTS idx_decisions_created ON decisions(created_at)')
-conn.commit()
-conn.close()
-print('✅ Database initialized')
-"
+sys.path.insert(0, sys.argv[1])
+from tools.question_engine import _init_db
+_init_db(Path(sys.argv[2])).close()
+print(f"-> decision log ready at {sys.argv[2]}")
+PY
 
+CLI="python3 $HERMES_SKILLS_DIR/council-decision-layer/tools/cli.py"
 echo ""
-echo "✅ Council Decision Layer installed successfully!"
+echo "Council of Hats ${COUNCIL_VERSION} installed."
 echo ""
 echo "Next steps:"
-echo "  1. Restart Hermes Agent to load the skill"
-echo "  2. Try: hermes tool ask_structured_question --pattern tradeoff_matrix"
-echo "  3. Review decisions: hermes tool ask_structured_question --review"
+echo "  1. Convene from the shell:   $CLI convene \"Cloudflare vs Vercel for the API\""
+echo "  2. Review logged decisions:  $CLI review"
+echo "  3. Inside Hermes:            hermes chat -s council-decision-layer -q \"Convene the council: Cloudflare vs Vercel\""

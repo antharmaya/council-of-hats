@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.2.1 (2026-10-14) — Installer and docs fixes
+
+- `install.sh` installs a pinned release tag (`COUNCIL_VERSION`, default `v0.2.1`)
+  from the release archive instead of cloning `main`; no `.git` directory is copied.
+- Each skill directory is staged and swapped in with renames, so re-running the
+  installer replaces the old copy instead of nesting a second one inside it.
+- The decision log is initialised with the engine's own schema (`_init_db`).
+- Docs: removed the `hermes tool ask_structured_question` examples (Hermes has no
+  `tool` subcommand and the engine has no such function); documented
+  `hermes chat -s council-decision-layer` and the bundled `tools/cli.py`.
+- CI: pytest on Python 3.11–3.13 and `bash -n install.sh`.
+
 ## v0.2.0 (2026-06-23) — A real council: convene + synthesize (7.8 → 9)
 
 Council of Hats becomes what its name implies — multi-perspective parallel

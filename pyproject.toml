@@ -1,6 +1,6 @@
 [project]
 name = "council-of-hats"
-version = "0.2.0"
+version = "0.2.1"
 description = "Structured, multi-perspective decision-making for AI agents — convene the right hats, then synthesize a decision-readiness verdict. Deterministic, no LLM."
 readme = "README.md"
 license = { text = "MIT" }

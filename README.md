@@ -1,7 +1,7 @@
 # Council of Hats
 
 [![Hermes Skill](https://img.shields.io/badge/Hermes-Skill-blue)](https://hermes-agent.nousresearch.com)
-[![Version](https://img.shields.io/badge/version-0.2.0-green)]()
+[![Version](https://img.shields.io/badge/version-0.2.1-green)]()
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)]()
 
 Structured, **multi-perspective** decision-making for **Hermes Agent** (and any
@@ -50,7 +50,8 @@ path** (so it can't drift), backed by a local, searchable decision log.
 
 ### Tools & CLI
 
-- **`convene`**, **`synthesize`**, **`ask_structured_question`**, **`search_decisions`**
+- Python API on `tools.question_engine.QuestionEngine`: **`convene`**, **`synthesize`**,
+  **`get_questions`** (one hat), **`log_decision`**, **`search_decisions`**
   (typo-tolerant FTS over the log).
 - CLI: `council convene "<decision>"` · `council search "<q>"` · `council patterns`
   · `council stats` · `council review`.
@@ -69,22 +70,21 @@ question, answer, context, session ID, confidence, and review status.
 
 ## Installation
 
-### Via Hermes CLI (if hosted on agentskills.io)
+### Direct install (pinned release)
 
 ```bash
-hermes skills install council-decision-layer
+curl -fsSL https://raw.githubusercontent.com/antharmaya/council-of-hats/v0.2.1/install.sh | bash
 ```
 
-### Direct Install
+The installer downloads the `v0.2.1` release archive (no git history), installs
+`council-decision-layer` and `privacy-ethics-checklist` into `~/.hermes/skills/`,
+and replaces any previous copy as a whole, so re-running it is safe. Set
+`COUNCIL_VERSION` to install a different tag.
+
+### From a clone
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/antharmaya/council-of-hats/main/install.sh | bash
-```
-
-### Manual Install
-
-```bash
-git clone https://github.com/antharmaya/council-of-hats.git
+git clone --branch v0.2.1 https://github.com/antharmaya/council-of-hats.git
 cd council-of-hats
 ./install.sh
 ```
@@ -99,20 +99,25 @@ cd council-of-hats
 
 ## Usage
 
-Once installed, Hermes automatically triggers the council decision layer when
-it detects decision-relevant context. You can also invoke it directly:
+Once installed, Hermes loads the skill when it detects decision-relevant context
+(see `trigger_on` in `SKILL.md`). There is no `hermes tool` subcommand; call the
+council in one of these ways:
 
 ```bash
-# Ask a structured question for a decision pattern
-hermes tool ask_structured_question --pattern tradeoff_matrix --context "Cloudflare vs Vercel"
+# Inside Hermes: preload the skill for a session or a one-off query
+hermes chat -s council-decision-layer -q "Convene the council: Cloudflare vs Vercel for the API"
 
-# Review outstanding decisions
-hermes tool ask_structured_question --review
+# From the shell: the bundled CLI
+COUNCIL="python3 $HOME/.hermes/skills/council-decision-layer/tools/cli.py"
+$COUNCIL convene "Cloudflare vs Vercel for the API"
+$COUNCIL patterns          # list the 8 hats
+$COUNCIL search "vercel"   # search the decision log
+$COUNCIL review            # decisions awaiting review
 ```
 
 The question engine will:
-1. Present 3-5 structured questions
-2. Log your answers to `~/.hermes/decisions/decision_log.db`
+1. Present 3-5 structured questions per hat
+2. Log answers (via `log_decision`) to `~/.hermes/decisions/decision_log.db`
 3. Track review status for follow-up
 
 ---
@@ -120,7 +125,7 @@ The question engine will:
 ## Project Structure
 
 ```
-council-decision-layer/
+council-of-hats/
 ├── SKILL.md                          # Main Hermes skill definition
 ├── patterns/
 │   ├── tradeoff_matrix.md            # Systems trade-off analysis
@@ -150,9 +155,9 @@ council-decision-layer/
 ### Running Tests
 
 ```bash
-cd council-decision-layer
 pip install pytest
-pytest tests/ -v
+python3 -m pytest -q
+bash -n install.sh
 ```
 
 ### Adding a New Pattern

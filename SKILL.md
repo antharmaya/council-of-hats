@@ -1,7 +1,7 @@
 ---
 name: council-decision-layer
 description: Structured, multi-perspective decision-making for Hermes Agent — convene the right "hats" (trade-offs, failure modes, end-to-end, ethics, reversibility, pre-mortem, second-order, agent trajectory), then synthesize a decision-readiness verdict. Deterministic, no LLM.
-version: 0.2.0
+version: 0.2.1
 author: antharmaya
 hermes-tool: true
 trigger_on:
@@ -44,12 +44,15 @@ smoothed over). Deterministic — **no LLM in the decision path**, so it can't d
 
 ## Tools
 
+Python API on `tools.question_engine.QuestionEngine`:
+
 - `convene(decision)` — select hats + present their questions.
 - `synthesize(answers_by_pattern)` — deterministic decision-readiness verdict.
-- `ask_structured_question(pattern, context)` — single-hat questions (legacy/direct).
+- `get_questions(pattern)` — one hat's questions (direct).
+- `log_decision(pattern, question, answer, context)` — record an answer.
 - `search_decisions(query)` — full-text search the decision log.
 
-CLI mirror: `council convene "<decision>"`, `council search "<q>"`, `council patterns`, `council stats`, `council review`.
+CLI mirror (`python3 tools/cli.py` from this skill directory): `council convene "<decision>"`, `council search "<q>"`, `council patterns`, `council stats`, `council review`.
 
 ## Dependencies
 
